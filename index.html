@@ -297,6 +297,7 @@ svg text{font-family:var(--f-body);fill:var(--ink)}
 <div class="app">
   <nav class="sections" id="sections" role="tablist" aria-label="Раздел">
     <button type="button" role="tab" data-sec="tz" aria-selected="true">Опробование защит</button>
+    <button type="button" role="tab" data-sec="tztest" aria-selected="false">Тесты ТЗКА</button>
     <button type="button" role="tab" data-sec="rel" aria-selected="false">Надёжность</button>
   </nav>
   <header class="top">
@@ -314,6 +315,7 @@ svg text{font-family:var(--f-body);fill:var(--ink)}
   </header>
 
   <div class="view" id="trainer-view">
+  <div class="card" id="lab-source" style="font-size:13px"></div>
   <section class="taskbar">
     <h2 id="task-title"></h2>
     <div class="meters">
@@ -363,11 +365,13 @@ svg text{font-family:var(--f-body);fill:var(--ink)}
     </aside>
   </main>
 
+  <div class="card" id="diagnosis" hidden></div>
   <div class="foot">
     <details class="log" id="log-box"><summary>Журнал действий</summary><ol id="log"></ol></details>
     <button class="btn primary" type="button" id="btn-finish">Опробование завершено</button>
   </div>
   </div>
+  <section class="view" id="tztest-view" hidden><div class="card"><h3>Тесты по технологическим защитам котлоагрегатов</h3><p class="note">40 вопросов из двух исходных DOCX. Ключей преподавателя нет: ответы, отмеченные как предполагаемые, восстановлены по смыслу; спорные и зависимые от конкретной лекции вопросы не оцениваются. Исходные формулировки сохранены.</p><div class="row"><label>Лекция <select id="tztest-set"><option value="all">Все лекции</option><option value="1">Лекция 1</option><option value="2">Лекция 2</option><option value="6">Лекция 6</option><option value="7">Лекция 7</option></select></label><button class="btn" id="tztest-start">Начать заново</button><button class="btn" id="tztest-list">Все вопросы</button></div></div><div id="tztest-main"></div></section>
   <section class="view" id="tests-view" hidden>
     <div class="tv">
       <aside class="tv-side">
@@ -598,7 +602,7 @@ const LAB1={
 function makeLevelLab(c){
   const sx=(x,v)=>x+24+(v-c.min)/(c.max-c.min)*102;
   const fmt=v=>c.signed&&v>0?'+'+v:String(v);
-  const K=S=>({M1:!S.on1&&S.v1<=c.blue,B1:!S.on1&&S.v1>=c.red,M2:!S.on2&&S.v2<=c.blue,B2:!S.on2&&S.v2>=c.red});
+  const K=S=>S.contacts||({M1:!S.on1&&S.v1<=c.blue,B1:!S.on1&&S.v1>=c.red,M2:!S.on2&&S.v2<=c.blue,B2:!S.on2&&S.v2>=c.red});
   const anyK=k=>k.M1||k.B1||k.M2||k.B2;
   const L3=c.kind==='l3';
 
@@ -660,11 +664,11 @@ function makeLevelLab(c){
     s+=W('440,450 665,450','o2');
     // выход на останов
     s+=GATE(665,395,20,70,'1')+W('685,430 710,430','rok')+DOT(697,430,'rok')+BOX(710,418,45,24,'РОК')+W('755,430 792,430','rok')+DOT(775,430,'rok');
-    s+=W('697,430 697,467 710,467','rok')+BOX(710,455,45,24,'РЗП')+W('755,467 793,467','rok')+ARROW(801,467,'r','rok');
+    if(!L3)s+=W('697,430 697,467 710,467','rok')+BOX(710,455,45,24,'РЗП')+W('755,467 793,467','rok')+ARROW(801,467,'r','rok');
     s+=W('775,430 775,375 835,375','rok')+ARROW(843,375,'r','rok');
     s+=LAMP('lp-L3',805,430,'red')+T(805,409,'Л3','nm')+T(805,462,'Останов','lbl')+T(805,478,'котла','lbl');
     // ввод защиты, триггер, 20 с
-    s+=W('775,430 775,566 195,566 195,550','rok')+BOX(175,530,40,20,'20 с')+W('215,540 230,540','rst');
+    s+=W('775,430 775,566 195,566 195,550','rok')+BOX(175,530,40,20,L3?'20 с*':'20 с')+W('215,540 230,540','rst');
     s+=R(230,495,32,57,'gate')+`<line x1="246" y1="495" x2="246" y2="552" stroke="var(--ink)" stroke-width="1.5"/>`+T(238,512,'S','glbl')+T(238,546,'R','glbl')+T(254,512,'T','glbl');
     if(!L3){
       s+=R(30,488,66,62,'paper')+T(42,504,'В','lbl')+T(63,500,'Н','lbl')+T(84,504,'В','lbl')+`<g id="kvz-key"><rect x="59" y="508" width="8" height="34" fill="var(--ink)"/><rect x="55" y="520" width="16" height="10" fill="var(--ink)"/></g>`+T(63,568,'КВЗ','nm');
@@ -711,7 +715,8 @@ function makeLevelLab(c){
     });
     setNak('n1',S.n1==='work','ОТКЛ.','СИГНАЛ'); setNak('n2',S.n2==='work','ОТКЛ.','СИГНАЛ');
     $('#b1-r').setAttribute('class','blk'+(S.bl1?' down':'')); $('#b2-r').setAttribute('class','blk'+(S.bl2?' down':''));
-    lit('lp-L1',S.sig.L1); lit('lp-L2',S.sig.L2); lit('lp-L',S.sig.L); lit('lp-L3',S.sig.rok); lit('lp-LS',S.T);
+    lit('lp-L1',S.sig.L1); lit('lp-L2',S.sig.L2); lit('lp-L',S.sig.L); lit('lp-L3',S.model?S.model.z.l3:S.sig.rok); lit('lp-LS',S.T);
+    if(S.model){const start=$('#scheme [data-act="start"] .btnbox');if(start)start.style.fill=S.model.z.vl?'#ffd400':'';}
     const key=$('#kvz-key'); if(key){if(S.kvzT>0)key.setAttribute('transform',`rotate(${45*(S.kvzDir||-1)} 63 525)`);else key.removeAttribute('transform');}
   }
 
@@ -815,13 +820,13 @@ function makeLevelLab(c){
         {n:'Ввод защиты кнопкой «Начало растопки»',chk:[C.MM,C.T,C.sig],on:['b2','L2','LS'],h:'Нажмите «Начало растопки»: защита введётся, загорится ЛС, выпадет блинкер 2Б.'},
         {n:'Размыкание контактов приборов',chk:[C.open,C.T],on:['LS'],h:`Верните обе стрелки к ${norm} и взведите блинкер 2Б.`}]},
       {id:'stm',n:'Опробование защиты «на останов» по понижению Рвз',blCheck:true,gm:[[['v'],VMSG],[DEVS,DEVMSG],[['sp'],'Выбор опробования «на останов» без опробования «на сигнал»!']],subs:[
-        {n:'Замыкание контактов приборов',chk:[C.n2w,C.MM,C.T],on:['b2','L2','L3','LS'],h:`Проверьте, что блинкеры взведены. Установите накладку 2Н («Отключение») и доведите обе стрелки до ${blue}. Отметьте ответы в окне контроля заранее: через 20 с защита выведется.`},
+        {n:'Замыкание контактов приборов',chk:[C.n2w,C.MM,C.T],on:['b2','L2','L3','LS'],h:`Проверьте, что блинкеры взведены. Установите накладку 2Н («Отключение») и доведите обе стрелки до ${blue}. Отметьте контроль до автоматического вывода (25 с в ЛР №3, 20 с в 3.2).`},
         {n:'Защита закончила работу',chk:[C.MM,C.nT],on:['b2','L2'],h:'Дождитесь, пока погаснут Л3 и ЛС.'},
         {n:'Подъём блинкера',chk:[C.MM,C.nT],on:[],h:'Взведите блинкер 2Б.'},
         {n:'Размыкание контактов приборов',chk:[C.open,C.nT],on:[],h:`Верните обе стрелки к ${norm}.`}]},
       {id:'stb',n:'Опробование защиты «на останов» по повышению Рвз',blCheck:true,gm:[[['v'],VMSG],[DEVS,DEVMSG],[['stm'],'Опробование «на останов» по повышению Рвз до опробования по понижению!']],subs:[
         {n:'Замыкание контакта одного прибора',chk:[C.n1w,C.n2s,C.oneB],on:['b1','L1','L3'],h:`Установите накладку 1Н («Отключение»), снимите 2Н («Сигнал»). Доведите стрелку одного прибора до ${red}. Защита «1 из 2» сработает сразу.`},
-        {n:'Замыкание контактов обоих приборов',chk:[C.n1w,C.BB],on:['b1','L1','L3'],h:`Доведите до ${red} стрелку второго прибора.`},
+        {n:'Замыкание контактов обоих приборов',chk:[C.n1w,C.BB],on:['b1','L1','L3'],h:`В оригинале достаточно одного прибора; второй проверять на этом этапе необязательно.`},
         {n:'Размыкание контактов приборов',chk:[C.open],on:['b1','L1'],h:`Не дожидаясь, верните обе стрелки к ${norm}. Л3 погаснет, блинкер 1Б останется выпавшим.`},
         {n:'Подъём блинкера',chk:[C.open],on:[],h:'Взведите блинкер 1Б.'}]},
       {id:'end',n:'Окончание опробования',gm:[[['v'],VMSG],[['b1','m1','b2','m2','sp','stm','stb'],'Окончание опробования до выполнения всех этапов!']],subs:[
@@ -836,9 +841,398 @@ const LAB2=makeLevelLab({id:'l2',kind:'l2',tab:'ЛР 2',tabSub:'уровень �
   min:-200,max:200,norm:0,blue:-50,red:100,step:25,signed:true,unit:'',
   ticks:[[-200,1],[-100,0],[0,1],[100,0],[200,1]],up:'↑Lб',down:'↓Lб',lsA:'ТЗ по Lб'});
 const LAB3=makeLevelLab({id:'l3',kind:'l3',tab:'ЛР 3',tabSub:'давление перед ВЗ',task:'Опробование ТЗ «По давлению перед задвижкой, встроенной в тракт котла (ВЗ)»',
-  min:100,max:350,norm:200,blue:125,red:300,step:25,signed:false,unit:'МПа',
+  min:100,max:350,norm:225,blue:125,red:300,step:25,signed:false,unit:'МПа',
   ticks:[[100,1],[150,0],[200,1],[250,0],[300,1],[350,0]],up:'↑Pвз',down:'↓Pвз',lsA:'ТЗ по Pвз'});
-const LABS={l1:LAB1,l2:LAB2,l3:LAB3};
+/* Источник: 3fix.7z / php.txt (2.3), 3 zash.7z / php.txt (3.2).
+   Оригинальные sw/sk, schema_working, work_lamp, kvz_otp и условия перемещения.
+   Адаптация: DOM и PHP заменены локальным состоянием, SVG и локальной проверкой. */
+const SOURCE_SW=[{"etap": 0, "l1220": 1,"l2220": 1,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 1,"m1": 0,"b1": 0,"m2": 0,"b2": 0,"t1": 1,"t2": 1,"vr": 0,"vl": 0},
+ {"etap": 1, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 2, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 0,"l": 0,"l1": 1,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 1,"m2": 0,"b2": 0},
+ {"etap": 2, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 3, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 3, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 4, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 0,"l": 0,"l1": 1,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 1},
+ {"etap": 4, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 5, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 5, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 9,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 0,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 9,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 9,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 0,"lc": 1,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 1,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ 
+ {"etap": 8, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 9,"n1": 1,"n2": 9,"m1": 0,"b1": 1,"m2": 0,"b2": 0}, 
+ {"etap": 8, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 9,"n1": 1,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 1}, 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 0,"n1": 1,"n2": 9,"m1": 0,"b1": 1,"m2": 0,"b2": 0}, 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 0,"n1": 1,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 1}, 
+ {"etap": 8, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 9,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 9,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 0}, 
+ 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 9,"n1": 9,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 1,"lc": 1,"n1": 9,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 9,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 9,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 0}, 
+ 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 1,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 1,"n1": 0,"n2": 1,"m1": 0,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 1,"lc": 1,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 1,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 9, "l1220": 1,"l2220": 1,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 1,"m1": 0,"b1": 0,"m2": 0,"b2": 0}, 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 0,"l": 0,"l1": 1,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 0,"m1": 0,"b1": 1,"m2": 0,"b2": 1},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 0,"lc": 0,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}];
+const SOURCE_SK=[{"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 9,"k_L1": 9,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 1, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 9,"k_L1": 9,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 2, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 0,"k_L1": 1,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 2, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 0,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 3, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9},
+ {"etap": 3, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 9,"k_LS": 9},
+ {"etap": 4, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 0,"k_L1": 1,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 4, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 0,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 5, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9},
+ {"etap": 5, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 9,"k_LS": 9},
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9}, 
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9}, 
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 9},
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 1},
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 9},
+ 
+ {"etap": 8, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 9}, 
+ {"etap": 8, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 9}, 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 1},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 1},
+ {"etap": 8, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 9,"k_L": 9,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 0}, 
+ 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 0,"k_L": 0,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 9}, 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 0,"k_L2": 1,"k_L3": 1,"k_LS": 1}, 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 0,"k_L": 0,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 0}, 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 0,"k_L": 0,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 0}, 
+ 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 0,"k_L2": 9,"k_L3": 0,"k_LS": 0},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 9},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 9}, 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 9,"k_L2": 1,"k_L3": 1,"k_LS": 9},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 0},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 0},
+ {"etap": 9, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 9,"k_L1": 9,"k_L2": 9,"k_L3": 9,"k_LS": 9}, 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 0,"k_L1": 1,"k_L2": 9,"k_L3": 0,"k_LS": 0},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 0}];
+const SOURCE_DSW=[{"etap": 0, "l1220": 1,"l2220": 1,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 1,"m1": 0,"b1": 0,"m2": 0,"b2": 0,"t1": 1,"t2": 1,"vr": 0,"vl": 0},
+ {"etap": 1, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 2, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 0,"l": 0,"l1": 1,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 1,"m2": 0,"b2": 0},
+ {"etap": 2, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 3, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 3, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 4, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 0,"l": 0,"l1": 1,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 1},
+ {"etap": 4, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 5, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 5, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 9,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 0,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 9,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 9,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 0,"lc": 1,"n1": 0,"n2": 0,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 6, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 1,"n1": 0,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ 
+ {"etap": 8, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 9,"n1": 1,"n2": 9,"m1": 0,"b1": 1,"m2": 0,"b2": 0}, 
+ {"etap": 8, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 9,"n1": 1,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 1}, 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 0,"n1": 1,"n2": 9,"m1": 0,"b1": 1,"m2": 0,"b2": 0}, 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 9,"l": 0,"l1": 1,"l2": 0,"l3": 1,"lc": 0,"n1": 1,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 1}, 
+ {"etap": 8, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 9,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 9,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 0}, 
+ 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 9,"n1": 9,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 1,"lc": 1,"n1": 9,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 9,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}, 
+ {"etap": 7, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 9,"n2": 9,"m1": 0,"b1": 0,"m2": 0,"b2": 0}, 
+ 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 0,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 1,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 1,"l1": 0,"l2": 1,"l3": 0,"lc": 1,"n1": 0,"n2": 1,"m1": 0,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 1,"lc": 1,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 0,"n2": 1,"m1": 0,"b1": 0,"m2": 0,"b2": 0},
+ {"etap": 9, "l1220": 1,"l2220": 1,"bl1": 0,"bl2": 0,"l": 0,"l1": 0,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 1,"m1": 0,"b1": 0,"m2": 0,"b2": 0}, 
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 1,"bl2": 0,"l": 0,"l1": 1,"l2": 0,"l3": 0,"lc": 0,"n1": 1,"n2": 0,"m1": 0,"b1": 1,"m2": 0,"b2": 1},
+ {"etap": 0, "l1220": 0,"l2220": 0,"bl1": 0,"bl2": 1,"l": 0,"l1": 0,"l2": 1,"l3": 0,"lc": 0,"n1": 0,"n2": 1,"m1": 1,"b1": 0,"m2": 1,"b2": 0}];
+const SOURCE_DSK=[{"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 9,"k_L1": 9,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 1, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 9,"k_L1": 9,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 2, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 0,"k_L1": 1,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 2, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 0,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 3, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9},
+ {"etap": 3, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 9,"k_LS": 9},
+ {"etap": 4, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 0,"k_L1": 1,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 4, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 0,"k_L2": 9,"k_L3": 9,"k_LS": 9},
+ {"etap": 5, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9},
+ {"etap": 5, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 9,"k_LS": 9},
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9}, 
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 9,"k_LS": 9}, 
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 9},
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 1},
+ {"etap": 6, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 9},
+ 
+ {"etap": 8, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 9}, 
+ {"etap": 8, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 9}, 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 1},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 9,"k_L1": 1,"k_L2": 9,"k_L3": 1,"k_LS": 1},
+ {"etap": 8, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 9,"k_L": 9,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 0}, 
+ 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 0,"k_L": 0,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 9}, 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 0,"k_L2": 1,"k_L3": 1,"k_LS": 1}, 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 0,"k_L": 0,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 0}, 
+ {"etap": 7, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 0,"k_BL2": 0,"k_L": 0,"k_L1": 0,"k_L2": 0,"k_L3": 0,"k_LS": 0}, 
+ 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 0,"k_L2": 9,"k_L3": 0,"k_LS": 0},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 9},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 1,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 9}, 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 9,"k_L2": 1,"k_L3": 1,"k_LS": 9},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 0,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 0},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 0,"k_L1": 9,"k_L2": 0,"k_L3": 0,"k_LS": 0},
+ {"etap": 9, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 9,"k_L": 9,"k_L1": 9,"k_L2": 9,"k_L3": 9,"k_LS": 9}, 
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 1,"k_BL2": 9,"k_L": 0,"k_L1": 1,"k_L2": 9,"k_L3": 0,"k_LS": 0},
+ {"etap": 0, "k_L220_1": 9,"k_L220_2": 9,"k_BL1": 9,"k_BL2": 1,"k_L": 0,"k_L1": 9,"k_L2": 1,"k_L3": 0,"k_LS": 0}];
+const faultChoices={0:'Неисправность авт. ввода',1:'Сбилась уставка',2:'Зона возврата велика',3:'Неисправность табло (Л, Л1, Л2)',4:'Неисправность блинкера',5:'Накладка шунтирована',6:'Неисправность табло (ЛС)',7:'Нет никаких неисправностей',8:'Ложный признак наличия авт. ввода',9:'Неисправность накладки',10:'Обрыв цепи команды съёма авт.вывода',11:'Неисправность табло (Л3)'};
+// Ключи восстановлены по эффектам кода; серверная таблица отсутствует.
+const faults={0:[7,'Схема исправна'],11:[1,'Б1: уставка сдвинута вниз'],12:[1,'М2: уставка сдвинута вверх'],13:[1,'Б1: уставка сдвинута вверх'],14:[1,'М2: уставка сдвинута вниз'],21:[2,'Б1: увеличенная зона возврата'],22:[2,'М2: увеличенная зона возврата'],31:[3,'Л1 не отображает сигнал'],32:[3,'Л не включается'],33:[4,'1Б не выпадает'],34:[3,'Л2 не отображает сигнал'],35:[5,'Команда по повышению проходит мимо 1Н'],41:[6,'ЛС не отображает ввод защиты'],42:[0,'Кнопка не вводит защиту'],51:[4,'2Б не выпадает'],52:[5,'Команда по понижению проходит мимо 2Н'],53:[8,'Триггер и ЛС включены в начальном состоянии'],54:[4,'2Б не взводится'],61:[9,'Выход 2Н не проходит'],62:[10,'Не происходит автоматический вывод, Л3 остаётся включённой'],63:[11,'Л3 не отображает останов'],64:[9,'Выход 1Н не проходит']};
+const origMap={p1:'l1220',p2:'l2220',b1:'bl1',b2:'bl2',L:'l',L1:'l1',L2:'l2',L3:'l3',LS:'lc'};
+const checkMap={p1:'k_L220_1',p2:'k_L220_2',b1:'k_BL1',b2:'k_BL2',L:'k_L',L1:'k_L1',L2:'k_L2',L3:'k_L3',LS:'k_LS'};
+const stageNum={v:1,b1:2,m1:3,b2:4,m2:5,sp:6,stm:7,stb:8,end:9};
+function originalModel(variant,diagnostic){
+ let z={...(diagnostic?SOURCE_DSW:SOURCE_SW)[0]},z_u=[0,0,0],sg={s1:0,s2:0,s3:0,s4:0,s5:0,s6:0,p1:0,p2:0,p3:0,s7:0,s8:0,n1:0,n2:0,r1:0,t1:0,p4:0,p5:0,p6:0,ok:0};
+ let timeoutL,timeoutR,clock=0,serial=0,jobs=new Map();
+ const setTimeout=(fn,ms)=>{const id=++serial;jobs.set(id,{fn,at:clock+ms});return id;};
+ const clearTimeout=id=>jobs.delete(id);
+ const setObj=(key,v)=>{z[key]=v;};const changeObj=(key,v=-5)=>setObj(key,v===-5?1-z[key]:v);const record=()=>{};
+ const regular=()=>{function schema_working() { 
+	//sg.s1 = z.b1==1 && z.b2==1 ? 1 : 0;
+	//sg.s2 = z.b1==0 && z.b2==1 ? 1 : 0;
+	//sg.s3 = z.b1==1 && z.b2==0 ? 1 : 0;
+	sg.s4 = z.m1==1 && z.m2==0 ? 1 : 0;
+	sg.s5 = z.m1==0 && z.m2==1 ? 1 : 0;
+	sg.s6 = z.m1==1 && z.m2==1 ? 1 : 0;
+	
+	sg.p1 = z.b1==0 && z.b2==0 ? 0 : 1;
+	sg.p2 = sg.s4==0 && sg.s5==0 ? 0 : 1;
+	
+	//sg.s7 = sg.s1==1 && sg.t1==1 ? 1 : 0;
+	sg.s8 = sg.s6==1 && sg.t1==1 ? 1 : 0;
+	var p3old = sg.p3;
+	sg.p3 = /*sg.p1==0 &&*/ sg.p2==0 ? 0 : 1;
+	if( sg.p3==1 ) {
+		if( p3old==0 ) // включаем Л с задержкой 2с
+			timeoutL = setTimeout(work_lamp, 2000);
+	}
+	else {
+		if( p3old==1 ) { // выключаем Л
+			clearTimeout(timeoutL);
+			setObj("l", 0);
+		}
+	}
+
+	sg.n1 = sg.p1==1 && z.n1==1 ? 1 : 0;
+	sg.n2 = sg.s8==1 && z.n2==1 ? 1 : 0;
+	if( sg.p1==1 ) {
+		//if( z.bl1==1 && selStage==8 ) grossErrFix(7);
+		setObj("bl1", 1);
+	}
+	if( sg.s8==1 ) {
+		//if( z.bl2==1 && selStage==8 ) grossErrFix(8);
+		setObj("bl2", 1);
+	}
+	
+	//var p4old = sg.p4;
+	var p5old = sg.p5;
+	//sg.p4 = sg.p1==0 && z.bl1==0 ? 0 : 1;
+	sg.p5 = sg.p2==0 && z.bl2==0 ? 0 : 1;
+	setObj("l1", z.bl1);
+	if( sg.p5!=p5old ) changeObj("l2");
+
+	sg.p6 = sg.n1==0 && sg.n2==0 ? 0 : 1;
+	if( sg.p6!=sg.ok ) changeObj("l3");
+	sg.ok = sg.p6;
+	if( sg.ok==1 ) {
+		if( sg.r1==0 ) // отключаем защиту с задержкой 20с
+			timeoutR = setTimeout(kvz_otp, 25000);
+	}
+	else {
+		sg.r1 = 0;
+		clearTimeout(timeoutR);
+	}
+}
+
+function work_lamp() {
+	setObj("l", 1);
+}
+
+function kvz_otp() {
+	sg.r1 = 1;
+	sg.t1 = 0;
+	if( z.lc==1 ) changeObj("lc");
+	changeObj("vl");
+
+	record("Защита отключена<br/>\n");
+	schema_working();
+}
+return schema_working;};
+ const broken=()=>{function schema_working() { 
+//console.log('work = ' + sg.n1);
+	//sg.s1 = z.b1==1 && z.b2==1 ? 1 : 0;
+	//sg.s2 = z.b1==0 && z.b2==1 ? 1 : 0;
+	//sg.s3 = z.b1==1 && z.b2==0 ? 1 : 0;
+	sg.s4 = z.m1==1 && z.m2==0 ? 1 : 0;
+	sg.s5 = z.m1==0 && z.m2==1 ? 1 : 0;
+	sg.s6 = z.m1==1 && z.m2==1 ? 1 : 0;
+	
+	sg.p1 = z.b1==0 && z.b2==0 ? 0 : 1;
+	sg.p2 = sg.s4==0 && sg.s5==0 ? 0 : 1;
+	
+	//sg.s7 = sg.s1==1 && sg.t1==1 ? 1 : 0;
+	sg.s8 = sg.s6==1 && sg.t1==1 ? 1 : 0;
+	var p3old = sg.p3;
+	sg.p3 = /*sg.p1==0 &&*/ sg.p2==0 ? 0 : 1;
+	if( sg.p3==1 ) {
+		if( p3old==0 ) // включаем Л с задержкой 2с
+			if(variant != 32) timeoutL = setTimeout(work_lamp, 2000);			
+	}
+	else {
+		if( p3old==1 ) { // выключаем Л
+			clearTimeout(timeoutL);
+			setObj("l", 0);
+		}
+	}
+
+	if(variant != 64) sg.n1 = sg.p1==1 && z.n1==1 ? 1 : 0;
+	else sg.n1 = 0;
+	if(variant != 61) sg.n2 = sg.s8==1 && z.n2==1 ? 1 : 0;
+	else sg.n2 = 0;
+	if( sg.p1==1 ) {
+		//if( z.bl1==1 && selStage==8 ) grossErrFix(7);
+		if(variant != 33) setObj("bl1", 1);
+	}
+	if( sg.s8==1 ) {
+		//if( z.bl2==1 && selStage==8 ) grossErrFix(8);
+		if(variant != 51) setObj("bl2", 1);
+	}
+	
+	//var p4old = sg.p4;
+	var p5old = sg.p5;
+	//sg.p4 = sg.p1==0 && z.bl1==0 ? 0 : 1;
+	sg.p5 = sg.p2==0 && z.bl2==0 ? 0 : 1;
+	if(variant != 31) setObj("l1", z.bl1);
+	if( sg.p5!=p5old  && variant != 34 ) changeObj("l2");
+
+	if(variant != 52) {
+		if(variant != 35) sg.p6 = sg.n1==0 && sg.n2==0 ? 0 : 1;
+		else sg.p6 = sg.p1==1 || sg.n2 ==1 ? 1 : 0;
+	}
+	else sg.p6 = sg.n1==1 || sg.s8==1 ? 1 : 0;
+	if( sg.p6!=sg.ok ) {
+		if(variant != 63 && variant != 62) changeObj("l3");
+		if(variant == 62) changeObj("l3", 1);
+	}
+	sg.ok = sg.p6;
+	if( sg.ok==1 ) {
+		if( sg.r1==0 ) // отключаем защиту с задержкой 20с
+			if(variant != 62) timeoutR = setTimeout(kvz_otp, 20000);
+	}
+	else {
+		sg.r1 = 0;
+		clearTimeout(timeoutR);
+	}
+}
+
+function work_lamp() {
+	setObj("l", 1);
+}
+
+function kvz_otp() {
+	sg.r1 = 1;
+	sg.t1 = 0;
+	if( z.lc==1 && variant != 41 ) changeObj("lc");
+		setObj("vl", 0);
+
+	record("Защита отключена<br/>\n");
+	schema_working();
+}
+return schema_working;};
+ const schema_working=diagnostic?broken():regular();
+ if(diagnostic&&variant===53){sg.t1=1;setObj('lc',1);}
+ function move(prib,dir){let reworking=false;
+ var b21, b22 = false;
+				if(prib == 1 && variant == 21) {
+					b21 = true;
+				}
+				if(prib == 2 && variant == 22) {
+					b22 = true;
+				}
+				if( dir=="l" ) {
+					if( z_u[prib] > -250 ) {
+						z_u[prib] -= 50;
+
+						if( (z_u[prib]==-200  && ((variant != 14 && variant != 12) || prib != 2))  || (z_u[prib] == -250 && variant == 14 && prib == 2) || (z_u[prib] == -150 && variant == 12 && prib == 2) ) { // перешли за ограничение по минимуму
+							changeObj("m" + prib, 1);
+							reworking = true;
+						}
+						if( (z_u[prib]==100 && !b21 && (variant != 11 && (variant != 13 || prib != 1 )))  || (z_u[prib] == 50 && ((variant == 11 && prib == 1) || b21)) || (z_u[prib] == 150 && variant == 13 && prib == 1) ) { // перешли за ограничение по максимуму
+							changeObj("b" + prib, 0);
+							reworking = true;
+						}
+					}
+				}
+				if( dir=="r" ) {
+					if( z_u[prib] < 200 ) {
+						z_u[prib] += 50;
+
+						if( (z_u[prib]==150 && (variant != 11 && variant != 13  || prib != 1))  || (z_u[prib] == 100 && variant == 11 && prib == 1) || (z_u[prib] == 200 && variant == 13 && prib == 1)) { // перешли за ограничение по максимуму
+							changeObj("b" + prib, 1);
+							reworking = true;
+						}
+						if( (z_u[prib]==-150 && !b22 && ((variant != 14 && variant != 12) || prib != 2))  || (z_u[prib] == -200 && variant == 14 && prib == 2) || (z_u[prib] == -100 && ((variant == 12 && prib == 2) || b22 == true))) { // перешли за ограничение по минимуму
+							changeObj("m" + prib, 0);
+							reworking = true;
+						}
+					}
+				}
+ if(reworking)schema_working();}
+ function advance(dt){const end=clock+dt*1000;let guard=0;while(guard++<1000){const next=[...jobs].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>end)break;clock=next[1].at;jobs.delete(next[0]);next[1].fn();}clock=end;}
+ function act(a,session){let i=+a.slice(-1),t=a[0];
+ if(t==='u'||t==='d'){if(z['t'+i])return {gross:'Попытка работать под напряжением! (прибор '+i+')'};move(i,t==='u'?'r':'l');return {log:'Прибор '+i+': стрелка '+(225+z_u[i]/2),merge:'needle'+i};}
+ if(t==='t'){changeObj('t'+i);changeObj('l'+i+'220');if(z['t'+i]){z_u[i]=0;setObj('m'+i,0);setObj('b'+i,0);schema_working();}return {log:'Т'+i+' – '+(z['t'+i]?'вкл.':'выкл.')};}
+ if(t==='n'){if(!z['n'+i]&&!session.done.sp){if(!diagnostic)return {gross:'Перевод накладки в работу без предварительной проверки на сигнал!'};/* в 3.2 опечатка objpErr/objspErr; сохраняем фактическое переключение */}if(!z['n'+i]&&i===2&&sg.s8&&!diagnostic)return {gross:'Перевод накладки 2 в работу при ненулевом сигнале!'};changeObj('n'+i);schema_working();return {log:'Накладка '+i+'Н – '+(z['n'+i]?'работа':'снята')};}
+ if(t==='b'){if(z['bl'+i]){if(i===2&&(sg.s8||variant===54))return {log:'2Б не взведён'};changeObj('bl'+i);schema_working();}return {log:'Блинкер '+i+'Б – '+(z['bl'+i]?'выпал':'взведён')};}
+ if(a==='start'){if(z.vl)return {log:'Начало растопки – уже нажата'};if(!diagnostic||variant!==42){if(sg.r1===0){sg.t1=1;if(!diagnostic||variant!==41)setObj('lc',1);}}changeObj('vl');schema_working();return {log:'Начало растопки – нажата'};}
+ return {};}
+ return {z,z_u,sg,advance,act,variant};
+}
+function syncOriginal(S){const {z,z_u,sg}=S.model;
+ Object.assign(S,{on1:!!z.t1,on2:!!z.t2,v1:225+z_u[1]/2,v2:225+z_u[2]/2,n1:z.n1?'work':'sig',n2:z.n2?'work':'sig',bl1:!!z.bl1,bl2:!!z.bl2,T:!!z.lc,contacts:{B1:!!z.b1,B2:!!z.b2,M1:!!z.m1,M2:!!z.m2},sig:{B1:z.b1,B2:z.b2,M1:z.m1,M2:z.m2,xM1:sg.s4,xM2:sg.s5,xM:sg.p2,andM:sg.s6,pM:sg.s8,T:sg.t1,orB:sg.p1,pB:sg.p1,o1:sg.n1,o2:sg.n2,rok:sg.ok,LS:z.lc,L:z.l,L1:z.l1,L2:z.l2,bl1:z.bl1,bl2:z.bl2,xany:sg.p3}});}
+function sourceLab(base,diagnostic){
+ const stages=base.stages.map(st=>({...st,blCheck:false,gm:st.id==='v'?[]:st.id==='sp'?[[['v'],VMSG],[['b1','m1','b2','m2'],'Сначала проверьте оба прибора на Больше и Меньше.']]:['stm','stb'].includes(st.id)?[[['v'],VMSG],[['sp'],'Сначала выполните опробование на сигнал.']]:[[['v'],VMSG]]}));
+ const L={...base,stages,source:true,diagnostic,sourceText:diagnostic?'Исходный код: 3 zash.7z → php.txt (3.2). Схема и варианты — оригинальные; ключ ответов и выбор варианта восстановлены локально.':'Исходный код: 3fix.7z → php.txt (2.3). Логика, sw/sk и выдержки перенесены; SVG и подсказки адаптированы.',init:()=>{const S=base.init();const ids=Object.keys(faults).map(Number);S.model=originalModel(diagnostic?ids[Math.floor(Math.random()*ids.length)]:0,diagnostic);syncOriginal(S);return S;},step(S,dt){S.model.advance(dt);syncOriginal(S);},act(a,S,ses){const out=S.model.act(a,ses);syncOriginal(S);return out;},actual(S){return Object.fromEntries(Object.entries(origMap).map(([k,v])=>[k,!!S.model.z[v]]));}};
+ if(diagnostic)Object.assign(L,{id:'d3',tab:'3.2',tabSub:'поиск неисправностей · ВЗ',task:'Анализ и поиск технологических нарушений: давление перед ВЗ'});
+ return L;
+}
+const sourceRows={1:[[1,'Подготовка схемы']],2:[[2,'Замыкание Б1'],[3,'Размыкание Б1']],3:[[4,'Замыкание М1'],[5,'Размыкание М1']],4:[[6,'Замыкание Б2'],[7,'Размыкание Б2']],5:[[8,'Замыкание М2'],[9,'Размыкание М2']],6:[[12,'Замыкание контактов приборов'],[13,'Запуск Начало растопки'],[14,'Размыкание контактов приборов']],7:[[20,'Замыкание контактов приборов'],[21,'Защита закончила работу'],[22,'Снятие сигнализации'],[23,'Размыкание контактов приборов']],8:[[15,'Замыкание контакта прибора'],[19,'Размыкание контакта прибора']],9:[[30,'Окончание опробования']]};
+const matches=(state,ref)=>Object.entries(ref).every(([k,v])=>v===9||state[k]===v);
+function sourceCapture(L,s){const etap=stageNum[s.stage.id];s.ctx.snaps.push({w:{...s.S.model.z,etap},k:{...Object.fromEntries(Object.entries(checkMap).map(([k,v])=>[v,s.marks[k]==='on'?1:s.marks[k]==='off'?0:9])),etap}});s.marks={};buildCtrl();msg('ok','Контроль записан','Снимок № '+s.ctx.snaps.length+' сохранён. Оценка при завершении этапа.');$('#stage-now').textContent='Сохранено контролей: '+s.ctx.snaps.length;}
+function sourceGrade(L,s){const num=stageNum[s.stage.id],sw=L.diagnostic?SOURCE_DSW:SOURCE_SW,sk=L.diagnostic?SOURCE_DSK:SOURCE_SK;const snaps=s.ctx.snaps;const found=i=>snaps.some(x=>matches(x.w,sw[i]));const checked=i=>snaps.some(x=>matches(x.w,sw[i])&&matches(x.k,sk[i]));
+ const rows=sourceRows[num].map(([i,n])=>[i===15&&!found(15)?16:i,n]);s.cur.subs=rows.map(([i,n])=>({n,vyp:found(i)?'+':'-',kon:checked(i)?'+':'-'}));if(!L.diagnostic)s.reg+=s.cur.subs.filter(x=>x.vyp!=='+'||x.kon!=='+').length;
+ s.cur.closed=true;s.done[s.stage.id]=true;s.stage=null;s.cur=null;s.warn=false;s.reveal=false;showDiff([]);refreshStage();msg('ok','Этап записан','Результаты сопоставлены с исходными sw/sk.');if(num===9&&!L.diagnostic){s.reg+=L.stages.filter(st=>!s.done[st.id]).length;s.finished=true;protocol();}else if(num===9&&L.diagnostic){s.done={};msg('','Новый цикл','Можно повторить опробование с той же скрытой неисправностью.');refreshStage();}}
+
+const oilChoices={0:'Нет никаких неисправностей',1:'Сбилась уставка по давлению',2:'Неисправность контакта блинкера',3:'Сбилась уставка по времени',4:'Неисправность блинкера',5:'Неисправность датчика',6:'Неисправность табло',7:'Зона возврата велика',8:'Накладка шунтирована',9:'Невыполнение команды'};
+const oilFaults={0:[0,'Исправная схема'],1:[1,'Отклонение порога одного датчика (условная величина для тренировки)'],2:[2,'Блинкер выпал, но его контакт не включает Л1'],3:[3,'Выдержка больше штатных 3 с (условно 9 с)'],4:[4,'Блинкер не выпадает'],5:[5,'Один датчик не формирует сигнал'],6:[6,'Л1 не отображает сигнал'],7:[7,'Контакт возвращается с увеличенным гистерезисом (условная величина)'],8:[8,'Выход защиты не зависит от положения накладки'],9:[9,'Команда не приводит к закрытию СК']};
+const OIL_DIAG={...LAB1,id:'d1',tab:'3.1',tabSub:'поиск неисправностей · масло',task:'Анализ и поиск нарушений: понижение давления масла на смазку ТГ',diagnostic:true,oil:true,sourceText:'РЕКОНСТРУКЦИЯ: шпоры (2).docx, лр 1 (2).pdf. Исходный код 3.1 отсутствует. Варианты, числовые отклонения и проверка диагноза — учебная реконструкция.',
+ init(){const S=LAB1.init();S.variant=Math.floor(Math.random()*10);S.d1hold=false;return S;},
+ step(S,dt,ses,sys){if(S.v1&&!S.v2)S.P=Math.min(1,S.P+0.3*dt);else if(!S.v1&&S.v2)S.P=Math.max(0,S.P-(S.P>0.45?0.16:0.035)*dt);else if(S.v1&&S.v2)S.P+=(0.6-S.P)*Math.min(1,dt*0.8);
+ const v=S.variant;let D1=S.f1&&S.P<=(v===1?0.4:0.3005),D2=S.f2&&S.P<=0.3005;
+ if(v===5)D1=false;if(v===7){S.d1hold=S.f1&&(D1||(S.d1hold&&S.P<0.65));D1=S.d1hold;}
+ const a=D1&&D2,x=D1!==D2;S.aT=a?S.aT+dt:0;const p=S.aT>=(v===3?9:3);if(p&&v!==4)S.bl=true;
+ const o=p&&(S.nak==='work'||v===8);if(o&&v!==9&&S.sk){S.sk=false;if(ses.stage)ses.ctx.skTripped=true;sys('СК – закрыт защитой');}S.xT=x?S.xT+dt:0;
+ S.sig={D1,D2,a,p,o,x1:D1&&!D2,x2:!D1&&D2,x,bl:S.bl,L1:v===6?false:((v!==2&&S.bl)||x),L2:S.xT>=2};},
+ actual(S,st){return {...LAB1.actual(S,st),bl:S.bl?(S.variant===3?'b9':'b3'):'no'};}};
+
+const LABS={l1:LAB1,l2:LAB2,l3:sourceLab(LAB3,false),d1:OIL_DIAG,d3:sourceLab(LAB3,true)};
+LAB1.sourceText='Реконструкция по лр 1 (2).pdf и шпоры (2).docx; оригинальный JavaScript отсутствует.';
+LAB2.sourceText='Реконструкция по лр 2 (1).pdf и шпоры (2).docx; оригинальный JavaScript отсутствует.';
 
 /* ---------- общие функции отрисовки ---------- */
 function lit(id,on){const e=document.getElementById(id);if(e)e.classList.toggle('lit',!!on);}
@@ -873,6 +1267,10 @@ function addLog(text,merge){
 }
 const sys=t=>{if(ses().stage)addLog(t);};
 
+function renderDiagnosis(){const L=lab(),s=ses(),d=$('#diagnosis');d.hidden=!L.diagnostic;if(!L.diagnostic)return;const choices=L.oil?oilChoices:faultChoices,variants=L.oil?oilFaults:faults;const ids=Object.keys(choices).sort(()=>0.5-Math.random());d.innerHTML='<h3>Неисправность обнаружена</h3><p class="note">Выберите причину. '+(L.oil?'Модель и ключ восстановлены по шпаргалке; исходника нет.':'Ключ восстановлен по условиям исходного JavaScript; серверной таблицы нет.')+' В режиме обучения можно назначить вариант вручную.</p><div class="row"><select id="diag-answer"><option value="">Выберите неисправность</option>'+ids.map(i=>`<option value="${i}">${esc(choices[i])}</option>`).join('')+'</select><button class="btn primary" id="diag-submit">Проверить диагноз</button></div><p id="diag-result" aria-live="polite"></p>'+(train()?'<details><summary>Настройка учебного варианта (раскрывает неисправность)</summary><div class="row"><select id="diag-variant">'+Object.entries(variants).map(([i,x])=>`<option value="${i}">${i} — ${esc(x[1])}</option>`).join('')+'</select><button class="btn" id="diag-set">Начать выбранный вариант</button></div></details>':'');
+ $('#diag-submit').disabled=!!s.finished;$('#diag-submit').onclick=()=>{if(s.finished)return;const val=$('#diag-answer').value;if(val==='')return;const fault=variants[L.oil?s.S.variant:s.S.model.variant];if(+val===fault[0]){s.finished=true;$('#diag-result').textContent='Верно. '+fault[1];$('#diag-submit').disabled=true;refreshStage();protocol();}else{s.reg++;renderErr();$('#diag-result').textContent='Неверно. Продолжите поиск.';}};
+ if(train())$('#diag-set').onclick=()=>{const v=+$('#diag-variant').value;const n=newSes(app.lab);if(L.oil)n.S.variant=v;else{n.S.model=originalModel(v,true);syncOriginal(n.S);}app.ses[app.lab]=n;buildLab();};}
+
 /* ---------- построение интерфейса ---------- */
 function buildTabs(){
   $('#lab-tabs').innerHTML=Object.values(LABS).map(L=>`<button type="button" data-lab="${L.id}" id="tab-${L.id}">${L.tab} <small>· ${L.tabSub}</small></button>`).join('');
@@ -883,6 +1281,7 @@ function buildLab(){
   $('#scheme').innerHTML=L.svg();
   wires=[...document.querySelectorAll('#scheme [data-s]')];
   $('#task-title').textContent=`${L.tab}. ${L.task}`;
+  $('#lab-source').textContent=(L.sourceText||'')+' Учебная модель, не инструкция для реального оборудования.';renderDiagnosis();$('#btn-finish').textContent=L.diagnostic?'Показать протокол':'Опробование завершено';
   buildCtrl();
   $('#ctrl-actions').hidden=L.kind!=='sub';
   document.querySelectorAll('#lab-tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lab===app.lab));
@@ -897,8 +1296,8 @@ function buildCtrl(){
   if(L.kind==='stage'){
     h='<div class="cgrid">'+L.ctrl.map(g=>`<fieldset class="cell${g.wide?' wide':''}" data-k="${g.k}"><legend>${g.t}</legend><div class="opts">${g.o.map(([v,t])=>`<label class="opt"><input type="radio" name="c-${L.id}-${g.k}" id="c-${L.id}-${g.k}-${v}" value="${v}" ${s.marks[g.k]===v?'checked':''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('')+'</div>';
   }else{
-    LAMPKEYS.forEach(k=>{if(s.marks[k]===undefined)s.marks[k]='off';});
-    h='<div class="cgrid">'+LAMPKEYS.map(k=>`<fieldset class="cell" data-k="${k}"><legend>${LAMPNAMES[k]}</legend><div class="opts">${['on','off'].map(v=>`<label class="opt"><input type="radio" name="c-${L.id}-${k}" id="c-${L.id}-${k}-${v}" value="${v}" ${s.marks[k]===v?'checked':''}><span>${stName(k,v==='on')}</span></label>`).join('')}</div></fieldset>`).join('')+'</div>';
+    if(!L.source)LAMPKEYS.forEach(k=>{if(s.marks[k]===undefined)s.marks[k]='off';});
+    h='<div class="cgrid">'+LAMPKEYS.map(k=>`<fieldset class="cell" data-k="${k}"><legend>${LAMPNAMES[k]}</legend><div class="opts">${(L.source?['on','off','skip']:['on','off']).map(v=>`<label class="opt"><input type="radio" name="c-${L.id}-${k}" id="c-${L.id}-${k}-${v}" value="${v}" ${s.marks[k]===v?'checked':''}><span>${v==='skip'?'Не отмечено':stName(k,v==='on')}</span></label>`).join('')}</div></fieldset>`).join('')+'</div>';
   }
   $('#ctrl').innerHTML=h;
   $('#ctrl').onchange=e=>{const f=e.target.closest('fieldset');if(f){ses().marks[f.dataset.k]=e.target.value;f.classList.remove('diff');}};
@@ -913,12 +1312,12 @@ function refreshStage(){
   sel.value=s.stage?s.stage.id:'';
   if(s.stage&&!opts.find(o=>o.id===s.stage.id)) sel.innerHTML+=`<option value="${s.stage.id}">${esc(s.stage.n)}</option>`;
   sel.value=s.stage?s.stage.id:'';
-  sel.disabled=!!s.stage;
+  sel.disabled=!!s.stage||!!s.finished;
   $('#btn-stage').disabled=!s.stage;
   $('#btn-ctrl').disabled=!s.stage;
   const b=$('#banner');b.textContent=s.stage?s.stage.n:'<выберите этап для выполнения>';b.className=s.stage?'':'idle';
   let now='';
-  if(s.stage&&L.kind==='sub'){const sb=s.defs[s.sub];now=sb?`Подэтап ${s.sub+1} из ${s.defs.length}: ${sb.n}`:'Все подэтапы выполнены. Нажмите «Этап выполнен».';}
+  if(s.stage&&L.source){now='Сохранено контролей: '+(s.ctx.snaps||[]).length;}else if(s.stage&&L.kind==='sub'){const sb=s.defs[s.sub];now=sb?`Подэтап ${s.sub+1} из ${s.defs.length}: ${sb.n}`:'Все подэтапы выполнены. Нажмите «Этап выполнен».';}
   $('#stage-now').textContent=now;
   renderHint(); renderProgress(); renderErr();
 }
@@ -927,6 +1326,8 @@ function renderHint(){
   const L=lab(),s=ses(),card=$('#hint-card');
   card.hidden=!train();
   if(!train())return;
+  if(L.oil){$('#hint').textContent=s.stage?'Исправная схема: '+s.stage.h+' Наблюдайте отклонения; диагноз проверяется отдельно.':'Выберите этап для поиска неисправности.';return;}
+  if(L.source){const delay=L.diagnostic?20:25;const hints={v:'Снимите обе накладки, отключите оба прибора. Сохраните контроль.',b1:'Переместите стрелку 1-го прибора к красной уставке 300, сохраните контроль. Верните стрелку в исходное положение и взведите 1Б; снова сохраните контроль.',b2:'Переместите стрелку 2-го прибора к красной уставке 300, сохраните контроль. Верните стрелку в исходное положение и взведите 1Б; снова сохраните контроль.',m1:'Переместите стрелку 1-го прибора к синей уставке 125. После выдержки 2 с сохраните контроль. Верните стрелку в исходное положение; повторите контроль.',m2:'Переместите стрелку 2-го прибора к синей уставке 125. После выдержки 2 с сохраните контроль. Верните стрелку в исходное положение; повторите контроль.',sp:'Обе накладки сняты. Обе стрелки на нижней уставке: контроль. Нажмите «Начало растопки»: контроль. Верните стрелки в норму, взведите 2Б: контроль.',stb:'Рекомендуется пройти этот этап перед остановом по понижению (для получения всех эталонных снимков). Установите 1Н, снимите 2Н. Один прибор на верхнюю уставку: контроль. Дождитесь автоматического вывода ('+delay+' с), затем верните стрелку в норму, взведите 1Б: контроль.',stm:'Для исходных таблиц нужен снимок с замкнутыми М1 и М2 до ввода защиты. Сначала убедитесь, что защита выведена (удобно после останова по повышению). Снимите 1Н, установите 2Н. Обе стрелки на нижнюю уставку: контроль. Нажмите «Начало растопки»: контроль до истечения '+delay+' с. После автоматического вывода взведите 2Б при замкнутых контактах: контроль. Верните стрелки в норму: контроль.',end:'Установите обе накладки, включите оба прибора. Контроль.'};$('#hint').innerHTML=s.stage?'<p>'+esc(hints[s.stage.id]||'')+'</p><p class="note">Подсказки описывают исправную схему. Снимки проверяются по исходным таблицам при завершении этапа. * На оригинальной схеме указано 20 с; исполняемый код этой работы использует '+delay+' с.</p>':'Выберите этап. '+(L.diagnostic?'Ищите отличие от исправной схемы.':'Сохраняйте контроль после каждого характерного состояния. Рекомендуемый порядок: подготовка, четыре проверки приборов, сигнал, останов по повышению, останов по понижению, окончание.');return;}
   let h='';
   if(!s.stage){
     const next=L.stages.find(x=>!s.done[x.id]);
@@ -968,7 +1369,7 @@ const hms=t=>{t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60)
 
 /* ---------- логика этапов ---------- */
 function selectStage(id){
-  const L=lab(),s=ses();if(!id||s.stage)return;
+  const L=lab(),s=ses();if(!id||s.stage||s.finished)return;
   const st=L.stages.find(x=>x.id===id);
   for(const [ids,m] of st.gm){
     if(ids.some(x=>!s.done[x])){
@@ -978,7 +1379,7 @@ function selectStage(id){
     }
   }
   if(st.id!=='v'&&!s.done.v){s.gross++;s.recs.push({type:'gross',n:st.n,msg:VMSG});msg('bad','Грубая ошибка',esc(VMSG));refreshStage();return;}
-  s.stage=st;s.sub=0;s.ctx={};s.warn=false;s.reveal=false;
+  s.stage=st;s.sub=0;s.ctx={snaps:[]};s.warn=false;s.reveal=false;
   s.defs=st.subsFor?st.subsFor(s):(st.subs||null);
   s.cur={type:'stage',id:st.id,n:st.n,actions:[],notes:[],extra:0,subs:s.defs?s.defs.map(x=>({n:x.n,vyp:null,kon:null})):null};
   s.recs.push(s.cur);
@@ -990,7 +1391,8 @@ function failed(chk,S,ctx){return chk.filter(([t,f])=>!f(S,ctx)).map(([t])=>t);}
 function lampsMatch(act,on){return LAMPKEYS.every(k=>!!act[k]===on.includes(k));}
 
 function doControl(){
-  const L=lab(),s=ses();if(!s.stage||L.kind!=='sub')return;
+  const L=lab(),s=ses();if(!s.stage||s.finished||L.kind!=='sub')return;
+  if(L.source){sourceCapture(L,s);return;}
   const st=s.stage,S=s.S,act=L.actual(S);
   const wrong=LAMPKEYS.filter(k=>(s.marks[k]==='on')!==!!act[k]);
   const markOK=!wrong.length;
@@ -1023,7 +1425,9 @@ function doControl(){
 
 function doStage(){
   const L=lab(),s=ses();if(!s.stage)return;
-  const st=s.stage,S=s.S;
+  const st=s.stage,S=s.S;if(s.finished)return;
+  if(L.oil){const act=L.actual(S,st);s.cur.vyp=true;s.cur.kon=L.ctrl.every(g=>s.marks[g.k]===act[g.k]);s.cur.marks={...s.marks};s.cur.closed=true;s.done[st.id]=true;s.stage=null;s.cur=null;s.warn=false;s.reveal=false;if(st.id==='end')s.done={};refreshStage();msg('ok','Наблюдение записано','Результат контроля сохранён. Продолжите диагностику или выберите ответ.');return;}
+  if(L.source){if(!s.ctx.snaps.length&&!L.diagnostic){msg('warn','Нет контроля','Сначала запишите хотя бы один контроль.');return;}sourceGrade(L,s);return;}
   if(L.kind==='stage'){
     const act=L.actual(S,st);
     const f=failed(st.chk,S,s.ctx);
@@ -1058,6 +1462,7 @@ function doStage(){
 
 function doAct(a){
   const L=lab(),s=ses();
+  if(s.finished)return;
   if(!s.stage){msg('warn','Сначала выберите этап','Действия на схеме выполняются только в рамках выбранного этапа. Выберите этап в списке.');return;}
   const r=L.act(a,s.S,s)||{};
   if(r.err){msg('warn','Нельзя',esc(r.err));return;}
@@ -1071,6 +1476,7 @@ function doAct(a){
 function protocol(){
   const L=lab(),s=ses();
   let h=`<p><b>${esc(L.tab)}. ${esc(L.task)}</b><br>Режим: ${train()?'обучение':'экзамен'} · время работы ${hms(s.elapsed)} · ошибок: <b>${s.gross}/${s.reg}</b> <span class="muted">(грубые / обычные)</span></p>`;
+  if(L.source||L.diagnostic)h+=`<p>Баллы: <b>${Math.max(0,5-2*s.reg-4*s.gross)} / 5</b> ${s.finished?'':'(предварительно)'}</p>`;if(L.diagnostic&&s.finished)h+=`<p><b>Диагноз:</b> ${esc((L.oil?oilFaults[s.S.variant]:faults[s.S.model.variant])[1])}.</p>`;
   const recs=s.recs;
   if(!recs.length) h+='<p class="muted">Этапы ещё не выполнялись.</p>';
   else if(L.kind==='stage'){
@@ -1102,6 +1508,7 @@ function protocol(){
 /* ---------- цикл симуляции ---------- */
 function tick(dt){
   const L=lab(),s=ses();
+  if(s.finished)return;
   if(dt>0){s.elapsed+=dt;}
   L.step(s.S,dt,s,sys);
   L.render(s.S,train());
@@ -1419,10 +1826,17 @@ function showSection(sec){
 }
 $('#sections').onclick=e=>{const b=e.target.closest('button');if(b)showSection(b.dataset.sec);};
 window.__rel={showSection,startRun,pick,check,next,st,setMode(m){st.mode=m;renderSide();renderMain();},setSet(id){st.set=id;st.run=null;renderSide();renderMain();},DATA};
-showSection(store.get('site.sec')==='rel'?'rel':'tz');
+const initialSec=store.get('site.sec');showSection(initialSec==='rel'?'rel':'tz');if(initialSec==='tztest')store.set('site.sec','tztest');
 })();
 </script>
 
 
+<script>
+(()=>{'use strict';const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));const BANK={"2": [{"q": "Размер уставки для срабатывания технологической защиты выбирается:", "o": ["Заводом-изготовителем или при наладочных работах по месту установки", "Заводом-изготовителем", "При наладочных работах по месту установки", "Методом опроса старшего персонала станции"], "a": 0, "num": 1, "lec": "2"}, {"q": "Данная уставка для защиты по понижению уровня в барабане определяется условиями циркуляции среды, необходимым запасом текущего значения уровня над уровнем опускных труб, чтобы в них не попадал пар из парового пространства:", "o": ["Lmin", "LminII", "LmaxII", "LmaxI"], "a": null, "num": 2, "lec": "2"}, {"q": "Величина данной уставки для защиты по повышению уровня в барабане определяется из условия пароотделения и сепарации пара – не допускает попадания воды в ПП:", "o": ["LmaxII", "LminII", "Lmin", "LmaxI"], "a": null, "num": 3, "lec": "2"}, {"q": "Защита по величине осевого сдвига ротора турбины выбирается из условий:", "o": ["Не допустить задевание рабочих лопаток ротора с лопатками статора", "Обеспечить равномерное распределение усилий по длине ротора", "Поддержания постоянной частоты вращения вала генератора", "Нормальной беспрепятственной работы ГПЗ"], "a": 0, "num": 4, "lec": "2"}, {"q": "Локальные защиты в первую очередь направлены на:", "o": ["Предупреждение развития аварийных ситуаций", "Резервирование основных защит", "Минимизацию выбросов в окружающую среду", "Срабатывание при долговременных превышениях допустимых значений параметров"], "a": 0, "num": 5, "lec": "2"}, {"q": "Расшифровка аббревиатуры «АВР» в сфере технологических защит", "o": ["Автоматический ввод резерва", "Автоматическое включение реле", "Аварийный режим", "Авария"], "a": 0, "num": 6, "lec": "2"}, {"q": "Для повышения вероятности безотказной работы и надежности в целом для схемы датчиков защит применяется:", "o": ["Использование нескольких датчиков (количество определяется требуемой надежностью схемы)", "Использование двух резервных датчиков", "Использование трёх резервных датчиков", "Использование одного резервного датчика"], "a": 0, "num": 7, "lec": "2"}, {"q": "Во избежание ложного срабатывания локальных защит применяются методы:", "o": ["Все предложенные варианты", "Отстройка уставки", "Увеличение времени срабатывания защиты", "Выбор уставки большей, чем максимально возможное отклонение параметра"], "a": null, "num": 8, "lec": "2"}, {"q": "Технологическая защита не сработает, если 𝛥Т … (см. рисунок ниже)", "o": ["Меньше, чем выдержка времени", "Больше, чем выдержка времени", "Равна выдержке по времени", "Сработает при любом переходе через предел П1"], "img": "data:image/png;base64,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pFU9fiexbirSBibl1ALmLkHgPnnEHdk8v7CV3puy7YmG/HR1dZWuhz1+J7FuKtIGJuXUArqRRHBHNo9kw8zCVrpGsuFZ3r9/n5/yRHcX3MoGYQvacGoBnUkuuE8eMYP0kKf/+QLSGKn9uzg+Ps7PeqK7F7eyQdiCNpxaQK8SEO4Yb6qP3L88/X3yiJ2NF9B6krsTvLJB2II2nFpA95IU7pNH7F2e/qZsm59h+lfawKScWsBO6iANB5GjEObNkQrsJIMeHEKOQpg3Ryqwkwx6cAg5CmHeHKlA3zLqPiAP2rs8/fULyFc31YcBa+CEB3qV2HLHeFN95P7l6UcvIO2bsg1YNKc60JnklPvkEbMMW1V6b8o2YKGc5EA3kk3uyOaRbJhf2Bpk803ZBiyLcxuYuySRO7L5PnnEjMNWlQfdlG3AUjirgflK+rgjmx+Wx80+bFV56E3ZBvTP+QzMURLHTdm2hXxDJ2GryjeMZAPQOSczMDvJGiPZsLV8W1dhq8q3/ZReoGfOZGCOdowa9duLtPcuT//cF5BvFrZgEZzJwAIlqnQbtoAlUQgAppeoJWwBwhZAC4lawhYgbAG0kKglbAHCFkALiVrCFiBsAbSQqCVsAcIWAEBTwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAM//97/8Dp/Jt1uCeATUAAAAASUVORK5CYII=", "a": 0, "num": 9, "lec": "2"}, {"q": "Граница П1 (см. рисунок) является", "o": ["Границей срабатывания локальной защиты", "Границей срабатывания аварийной защиты", "Границей максимального допустимого значения параметра", "Границей, при достижении которой происходит останов блока"], "img": "data:image/png;base64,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pFU9fiexbirSBibl1ALmLkHgPnnEHdk8v7CV3puy7YmG/HR1dZWuhz1+J7FuKtIGJuXUArqRRHBHNo9kw8zCVrpGsuFZ3r9/n5/yRHcX3MoGYQvacGoBnUkuuE8eMYP0kKf/+QLSGKn9uzg+Ps7PeqK7F7eyQdiCNpxaQK8SEO4Yb6qP3L88/X3yiJ2NF9B6krsTvLJB2II2nFpA95IU7pNH7F2e/qZsm59h+lfawKScWsBO6iANB5GjEObNkQrsJIMeHEKOQpg3Ryqwkwx6cAg5CmHeHKlA3zLqPiAP2rs8/fULyFc31YcBa+CEB3qV2HLHeFN95P7l6UcvIO2bsg1YNKc60JnklPvkEbMMW1V6b8o2YKGc5EA3kk3uyOaRbJhf2Bpk803ZBiyLcxuYuySRO7L5PnnEjMNWlQfdlG3AUjirgflK+rgjmx+Wx80+bFV56E3ZBvTP+QzMURLHTdm2hXxDJ2GryjeMZAPQOSczMDvJGiPZsLV8W1dhq8q3/ZReoGfOZGCOdowa9duLtPcuT//cF5BvFrZgEZzJwAIlqnQbtoAlUQgAppeoJWwBwhZAC4lawhYgbAG0kKglbAHCFkALiVrCFiBsAbSQqCVsAcIWAEBTwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAQ8IWAEBDwhYAQEPCFgBAM//97/8Dp/Jt1uCeATUAAAAASUVORK5CYII=", "a": null, "num": 10, "lec": "2"}], "1": [{"q": "Функции АСУ ТП:", "o": ["Информационные, управляющие и сервисные", "Информационные и управляющие", "Управляющие и защитные"], "a": 0, "num": 1, "lec": "1"}, {"q": "Частью какой функции являются технологические защиты:", "o": ["Управляющей", "Защитной", "Сервисной"], "a": 0, "num": 2, "lec": "1"}, {"q": "Направление действия защиты:", "o": ["Останов, снижение нагрузки, локальные операции", "Блок, котел, турбина", "Горелка, питательный насос, ГПЗ"], "a": 0, "num": 3, "lec": "1"}, {"q": "Защиты по типу защищаемого оборудования делятся на:", "o": ["Блок, турбина, котел, мельница, насос", "Горелка, ГПЗ, деаэратор", "Котел, турбина, каскад поверхностных подогревателей"], "a": 0, "num": 4, "lec": "1"}, {"q": "Одна из задач ТЗ:", "o": ["Выявление аварийной ситуации", "Сигнализация", "Информирование"], "a": 0, "num": 5, "lec": "1"}, {"q": "Один из принципов создания ТЗ:", "o": ["Угроза повреждения оборудования", "Чтобы было", "В нормативной документации написано, что она должна быть"], "a": null, "num": 6, "lec": "1"}, {"q": "Чем грозит прекращение поступления питательной воды в котел:", "o": ["Прекращением охлаждения экранных труб", "Снижением температуры уходящих газов", "Открытием РПК для уменьшения давления"], "a": 0, "num": 7, "lec": "1"}, {"q": "Что является причиной пережога труб в прямоточном котел:", "o": ["Закрытие РПК или ЗЗ", "Большое количество топлива, поданное в горелку", "Открытие РПК"], "a": null, "num": 8, "lec": "1"}, {"q": "Одна из причин поломки рабочих лопаток турбины:", "o": ["Повышение частоты ротора", "Понижение температуры пара перед турбиной", "Продольное смещение турбины"], "a": 0, "num": 9, "lec": "1"}, {"q": "От чего зависит выбор уставки локальной ТЗ:", "o": ["Рабочее состояние параметра", "Уровня квалификации наладчика", "Типа котла (П-образный, Т-образный)"], "a": 0, "num": 10, "lec": "1"}], "6": [{"q": "Когда срабатывает автоматическое закрытие клапанов при защите по повышению давления пара:", "o": ["Когда оба датчика обнаружили понижение давления", "При срабатывании датчика №1", "При срабатывании визуальной сигнализации"], "a": null, "num": 1, "lec": "6"}, {"q": "Одна из причин взрыва топлива:", "o": ["Плохая работа или останов ТДМ", "Повышения давления топлива в топлипроводах", "Неисправность горелки"], "a": 0, "num": 2, "lec": "6"}, {"q": "На что действует защита по останову обоих дымососов:", "o": ["Останов котла", "Останов блока", "Останов ПЭНа"], "a": 0, "num": 3, "lec": "6"}, {"q": "Где и как измеряется нагрузка котла:", "o": ["Расход свежего пара за котлом", "Расход питательной воды перед котлом", "Расход свежего пара перед ГПЗ"], "a": 0, "num": 4, "lec": "6"}, {"q": "Действия ТЗ по отключению одного из вентиляторов:", "o": ["Снижение нагрузки котла до 50%", "Снижение нагрузки котла до 30%", "Останов блока"], "a": null, "num": 5, "lec": "6"}, {"q": "Когда срабатывает ТЗ по погасанию факела:", "o": ["Изменение амплитуды и частоты пульсации яркости факела", "Изменение температуры факелы на более чем 650°С", "Отключение запального устройства"], "a": 0, "num": 6, "lec": "6"}, {"q": "Когда выводится ТЗ по контролю факела горелок:", "o": ["Котел растоплен и или в останове", "Котел в останове", "Нагрузка котла более 20%"], "a": null, "num": 7, "lec": "6"}, {"q": "Один из признаков наличия ядра факела:", "o": ["Расход растопочного мазута более 90%", "Расход мазута более 25% номинального", "Расход газа более 25% номинального"], "a": null, "num": 8, "lec": "6"}, {"q": "Сколько чувствительных элементов учавствуют в ТЗ по погасанию факела:", "o": ["4", "6", "8"], "a": null, "num": 9, "lec": "6"}, {"q": "Что из себя представляет ЧЭ в ТЗ по погасанию факела:", "o": ["Фотосопротивление", "Термометр сопротивления", "Смотровое окно"], "a": 0, "num": 10, "lec": "6"}], "7": [{"q": "Где контролируется давления топлива:", "o": ["За РК на линии подвода топлива к котлу", "На выходе из ГРП", "Прямо перед горелками"], "a": null, "num": 1, "lec": "7"}, {"q": "Могут ли работать ТДП на разных скоростях:", "o": ["Да", "Нет", "Смотря где"], "a": 0, "num": 2, "lec": "7"}, {"q": "С какой выдержкой снижается нагрузка при повышении температуры острого и вторичного пара:", "o": ["5 мин", "1 мин", "3 мин"], "a": null, "num": 3, "lec": "7"}, {"q": "Отключаются ли запальные устройства при аварийном останове котла:", "o": ["Да", "Нет", "Зависит от причины останова"], "a": 0, "num": 4, "lec": "7"}, {"q": "Как осуществляется воздействие по снижению нагрузки котла:", "o": ["Через систему автоматического регулирования", "Путем открытия/закрытия задвижек вручную", "Путем подачи команды о снижении нагрузки в релейной комнате"], "a": 0, "num": 5, "lec": "7"}, {"q": "Каким образом снизить нагрузку барабанного/водогрейного котла, если регулятор топлива отключен:", "o": ["Дискретным воздействием на РК до достижения нужного расхода", "Снизить расход питательной воды", "Подключить задатчик и выставить 50%"], "a": 0, "num": 6, "lec": "7"}, {"q": "С какими видами топлива возможно снижение нагрузки барабанного котла меньше 30% :", "o": ["Газ и/или мазут", "Твердое топлива", "Твердое топливо и/или газ"], "a": 0, "num": 7, "lec": "7"}, {"q": "По каким причинам ТЗ может вызвать длительный останов турбины:", "o": ["Осевой сдвиг, повышение давления в конденсаторе, смена подшипника", "Осевой сдвиг, смена подшипника", "Смена подшипника"], "a": null, "num": 8, "lec": "7"}, {"q": "Одна из причин вывода ТЗ по понижению давления топлива:", "o": ["Расход 2го-топлива больше 35%", "Расход 2го-топлива меньше 35%", "При пуске котла"], "a": null, "num": 9, "lec": "7"}, {"q": "Каждый ТДМ рассчитан на нагрузку равную:", "o": ["50-60%", "75%", "65%"], "a": null, "num": 10, "lec": "7"}]};let queue=[],i=0,score=0,graded=0;const main=$('#tztest-main');const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};const pool=()=>$('#tztest-set').value==='all'?Object.values(BANK).flat():BANK[$('#tztest-set').value];const source=q=>q.lec==='2'?'Тест по лекции 2 Мурушкин С.П. (1).docx':'Тест потапов защиты (1).docx';const body=q=>`<p class="note">Лекция ${q.lec}, вопрос ${q.num} · ${esc(source(q))}</p><h3>${esc(q.q)}</h3>${q.img?`<img class="qimg" src="${q.img}" alt="Рисунок из исходного документа">`:''}`;
+function start(){queue=shuffle(pool());i=score=graded=0;render();}function render(){if(i>=queue.length){main.innerHTML=`<div class="card"><h3>Тест завершён</h3><p>Предполагаемые ответы: ${score}/${graded}. Не оцениваются: ${queue.length-graded}.</p><button class="btn" id="tztest-again">Повторить</button></div>`;$('#tztest-again').onclick=start;return;}const q=queue[i],order=shuffle(q.o.map((_,j)=>j));main.innerHTML=`<div class="qcard"><p class="note">${i+1} / ${queue.length} · ${q.a===null?'Без подтверждённого ключа':'Предполагаемый ответ'}</p>${body(q)}<div class="tops">${order.map(j=>`<button class="topt radio" data-j="${j}"><span class="lt">○</span><span>${esc(q.o[j])}</span></button>`).join('')}</div><p id="tztest-feedback" aria-live="polite"></p><button class="btn primary" id="tztest-next" disabled>Далее</button></div>`;main.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const j=+b.dataset.j;main.querySelectorAll('[data-j]').forEach(x=>{x.disabled=true;if(q.a!==null&&+x.dataset.j===q.a)x.classList.add('right');});if(q.a===null){$('#tztest-feedback').textContent='Ответ не оценивается: ключ в документах отсутствует.';}else{graded++;if(j===q.a)score++;else b.classList.add('wrong');$('#tztest-feedback').textContent=(j===q.a?'Совпадает':'Не совпадает')+' с предполагаемым ответом (не ключ преподавателя): '+q.o[q.a];}$('#tztest-next').disabled=false;});$('#tztest-next').onclick=()=>{i++;render();};}
+$('#tztest-start').onclick=start;$('#tztest-set').onchange=start;$('#tztest-list').onclick=()=>{main.innerHTML=pool().map(q=>`<div class="card" style="margin-bottom:8px">${body(q)}<ol>${q.o.map(o=>`<li>${esc(o)}</li>`).join('')}</ol><p class="note">${q.a===null?'Ключ не установлен.':'Предполагаемый ответ: '+esc(q.o[q.a])}</p></div>`).join('');};
+function show(){const active=$('#sections [data-sec="tztest"]').getAttribute('aria-selected')==='true';$('#tztest-view').hidden=!active;if(active){$('#trainer-view').hidden=true;$('#trainer-controls').hidden=true;$('#tests-view').hidden=true;$('#brand-title').textContent='Тесты ТЗКА';$('#brand-sub').textContent='Подготовка по лекциям 1, 2, 6, 7';if(!queue.length)start();}}
+$('#sections').addEventListener('click',show);try{if(localStorage.getItem('site.sec')==='tztest'){$('#sections [data-sec="tztest"]').click();}}catch(e){};
+})();</script>
 </body>
 </html>
